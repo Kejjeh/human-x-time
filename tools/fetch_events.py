@@ -39,7 +39,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 OUT = os.path.join(ROOT, "src", "events.json")
 CLASSES = os.path.join(HERE, "classes.json")
-UA = {"User-Agent": "HumanTime/0.2 (https://github.com/kejjeh; mailto:joshp1001@gmail.com)",
+UA = {"User-Agent": "HumanTime/0.2 (https://github.com/kejjeh)",
       "Accept": "application/sparql-results+json"}
 EP = "https://query.wikidata.org/sparql?format=json&query="
 API = "https://www.wikidata.org/w/api.php"

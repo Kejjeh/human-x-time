@@ -21,7 +21,7 @@ import concurrent.futures as cf
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 PATH = os.path.join(ROOT, "src", "events.json")
-UA = {"User-Agent": "HumanTime/0.1 (https://github.com/kejjeh; mailto:joshp1001@gmail.com)"}
+UA = {"User-Agent": "HumanTime/0.1 (https://github.com/kejjeh)"}
 API = "https://www.wikidata.org/w/api.php"
 
 EDITIONS = set()          # filled by main() from the sitematrix API
