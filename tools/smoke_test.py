@@ -210,10 +210,11 @@ def run(url, headed, report):
                      f"{counts['langs']} editions")
 
         # Each century band is named after the century it covers. Asked of the
-        # events rather than of the band edges: the year the panel prints for an
-        # event has to belong to the band drawn under it. Comparing edges let the
-        # BCE arm define its own answer, and it was a century out - the Battle of
-        # Cannae, printed as 216 BCE, sat under a band reading "300s BCE".
+        # events: the year the panel prints for an event has to belong to the band
+        # drawn under it. Edges alone once let the BCE arm define its own answer,
+        # and it was a century out - the Battle of Cannae, printed as 216 BCE, sat
+        # under a band reading "300s BCE". And asked of the edges, because an edge
+        # with no event beside it can slip a year without moving any event.
         ribbon = page.evaluate("""() => {
           const first = -CENTURIES[0].b + PRESENT;
           const bad = []; let seen = 0, wrong = 0;
@@ -228,12 +229,28 @@ def run(url, headed, report):
             wrong++;
             if (bad.length < 3) bad.push(`${e.n}, ${m[0]}, is under ${under.join(' and ') || 'nothing'}`);
           }
-          return { bad, seen, wrong };
+          // First and last year of every band, as the panel would print them.
+          const edges = CENTURIES.map(c => {
+            const y0 = PRESENT - c.b, y1 = PRESENT - c.e - 1;
+            const say = y => Math.abs(y - Math.round(y)) < 1e-6
+              ? fmtYear(Math.round(y)) : `year ${y}`;
+            return `${c.n}: ${say(y0)} to ${say(y1)}`;
+          });
+          return { bad, seen, wrong, edges };
         }""")
+        # Written out from the rule, not from the page: 200s BCE is 299 to 200 BCE.
+        want_edges = (
+            [f"{h}00s BCE: {h}99 BCE to {h}00 BCE" for h in range(9, 0, -1)]
+            + ["1st c. BCE: 99 BCE to 1 BCE", "1st c.: 1 CE to 99 CE"]
+            + [f"{h}00s: {h}00 CE to {h}99 CE" for h in range(1, 21)])
+        off = [f"got {g}, want {w}" for g, w in zip(ribbon["edges"], want_edges) if g != w]
+        if len(ribbon["edges"]) != len(want_edges):
+            off.append(f"{len(ribbon['edges'])} bands, want {len(want_edges)}")
         report.check("the century ribbon names the century it covers",
-                     ribbon["seen"] > 5000 and not ribbon["wrong"],
-                     f"{ribbon['wrong']} of {ribbon['seen']} events under the wrong name"
-                     + "".join(f"; {b}" for b in ribbon["bad"]))
+                     ribbon["seen"] > 5000 and not ribbon["wrong"] and not off,
+                     f"{ribbon['wrong']} of {ribbon['seen']} events under the wrong name, "
+                     f"{len(off)} band edges off"
+                     + "".join(f"; {b}" for b in ribbon["bad"] + off[:3]))
 
         # The coverage axis is the whole second dimension: dropping the floor
         # must actually reveal the long tail rather than doing nothing.
