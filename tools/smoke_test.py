@@ -209,22 +209,31 @@ def run(url, headed, report):
         report.check("the coverage mask still fits 32 bits", counts["langs"] <= 32,
                      f"{counts['langs']} editions")
 
-        # Each century band is named after the century it covers. `y/100 + 1`
-        # named it after the next one, so the band over 1900-2000 read "2000s".
+        # Each century band is named after the century it covers. Asked of the
+        # events rather than of the band edges: the year the panel prints for an
+        # event has to belong to the band drawn under it. Comparing edges let the
+        # BCE arm define its own answer, and it was a century out - the Battle of
+        # Cannae, printed as 216 BCE, sat under a band reading "300s BCE".
         ribbon = page.evaluate("""() => {
-          const bad = [];
-          for (const c of CENTURIES) {
-            const y0 = Math.round(PRESENT - c.b), y1 = Math.round(PRESENT - c.e);
-            if (c.n === '1st c.') { if (y0 !== 0 || y1 !== 100) bad.push(c.n); continue; }
-            const m = /^(\\d+)00s( BCE)?$/.exec(c.n);
-            if (!m) { bad.push(c.n); continue; }
-            const want = m[2] ? -(+m[1]) * 100 : (+m[1]) * 100;
-            if (y0 !== want) bad.push(`${c.n} covers ${y0}..${y1}`);
+          const first = -CENTURIES[0].b + PRESENT;
+          const bad = []; let seen = 0, wrong = 0;
+          for (const e of EV) {
+            if (e.y < first) continue;
+            seen++;
+            const m = /^(\\d+) (BCE|CE)$/.exec(fmtYear(e.y));
+            const h = Math.floor(+m[1] / 100);
+            const want = (h ? `${h}00s` : '1st c.') + (m[2] === 'BCE' ? ' BCE' : '');
+            const under = CENTURIES.filter(c => e.t <= c.b && e.t > c.e).map(c => c.n);
+            if (under.length === 1 && under[0] === want) continue;
+            wrong++;
+            if (bad.length < 3) bad.push(`${e.n}, ${m[0]}, is under ${under.join(' and ') || 'nothing'}`);
           }
-          return bad;
+          return { bad, seen, wrong };
         }""")
         report.check("the century ribbon names the century it covers",
-                     not ribbon, "; ".join(ribbon[:3]) or f"{'all bands agree'}")
+                     ribbon["seen"] > 5000 and not ribbon["wrong"],
+                     f"{ribbon['wrong']} of {ribbon['seen']} events under the wrong name"
+                     + "".join(f"; {b}" for b in ribbon["bad"]))
 
         # The coverage axis is the whole second dimension: dropping the floor
         # must actually reveal the long tail rather than doing nothing.
