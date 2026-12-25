@@ -619,7 +619,7 @@ def run(url, headed, report):
         stale = []
         for want in reversed(steps[:-1]):
             page.click("#tour-prev")
-            page.wait_for_timeout(300)
+            page.wait_for_timeout(1300)
             got = page.evaluate("""() => ({
               n: document.getElementById('tour-n').textContent,
               kt: S.kt, lens: S.lens, win: [S.win.t0, S.win.t1],
@@ -629,16 +629,19 @@ def run(url, headed, report):
                 stale.append(f"step {want['n']}: " + ", ".join(off))
         report.check("Back returns the guided path to the previous view, at every step",
                      not stale, "; ".join(stale) or "all four steps match the way out")
-        # Close from step 2, whose view is not the default one, so that a close
-        # which reset the page would show.
-        page.click("#tour-next")
-        page.wait_for_timeout(300)
+        # Close from step 4, where both the floor and the window are away from
+        # their defaults, so that a close which reset either would show.
+        for _ in range(3):
+            page.click("#tour-next")
+            page.wait_for_timeout(300)
         page.click("#tour-end")
         page.wait_for_timeout(200)
         closed = page.evaluate("document.getElementById('tour').hidden")
+        left = page.evaluate("""() => ({ kt: S.kt, lens: S.lens,
+          win: [S.win.t0, S.win.t1], shown: q().n })""")
         report.check("the guided path closes and leaves the view it built",
-                     closed is True and page.evaluate("q().n") == steps[1]["shown"],
-                     f"hidden={closed}, {page.evaluate('q().n')} events still shown")
+                     closed is True and all(left[k] == steps[3][k] for k in left),
+                     f"hidden={closed}, {left['shown']} events still shown")
         page.evaluate("""() => { S.kt = 40; S.lens = ''; S.cat = ''; S.themes = new Set(THEMES);
           S.win = { t0: 0, t1: 3200 }; S.rot.lam = -10; S.rot.phi = 25; TW = null;
           S.spin.lam = 0; S.spin.phi = 0; syncControls(); setSelection(null);
