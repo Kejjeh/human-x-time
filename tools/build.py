@@ -8,6 +8,7 @@ Emits two files with identical content:
   artifact.html       body-only, for a host that supplies its own <head>
 """
 import json, os, re, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -241,13 +242,19 @@ def smoke():
     # actually gets published, was verified by nothing. The README's note about
     # the sibling site losing a whole build to a boot failure nothing detected is
     # about exactly this shape of gap.
-    for label, args in (("index.html", []), ("artifact.html", ["--artifact"])):
+    # Side by side: each has its own browser, and one alone takes most of a minute.
+    runs = [(label, subprocess.Popen(
+        [sys.executable, os.path.join(HERE, "smoke_test.py")] + args,
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True))
+        for label, args in (("index.html", []), ("artifact.html", ["--artifact"]))]
+    with ThreadPoolExecutor(len(runs)) as pool:
+        outs = list(pool.map(lambda run: run[1].communicate()[0], runs))
+    for (label, proc), out in zip(runs, outs):
         print(f"\nsmoke test: {label}")
-        r = subprocess.run([sys.executable, os.path.join(HERE, "smoke_test.py")] + args,
-                           capture_output=True, text=True)
-        tail = [l for l in r.stdout.splitlines() if "FAIL" in l or "checks passed" in l]
-        print("\n".join("  " + l.strip() for l in tail) or r.stdout[-800:])
-        if r.returncode:
+        tail = [l for l in out.splitlines() if "FAIL" in l or "checks passed" in l]
+        print("\n".join("  " + l.strip() for l in tail) or out[-800:])
+    for label, proc in runs:
+        if proc.returncode:
             sys.exit(f"FATAL: {label} does not work - see above")
 
 
