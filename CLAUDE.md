@@ -50,7 +50,7 @@ python -m http.server 8000                     # optional; human-x-time.html als
 - **Fetchers refuse partial writes.** A half-fetched asset must not replace the shipped one. Keep that property.
 - **The pre-commit hook** (`.githooks/`, already armed here with `core.hooksPath`) rejects any staged absolute home-directory path. Never write one into a doc, test or commit, and never bypass it with `--no-verify`. Use placeholders such as `/home/you/...`. It picks its interpreter by running each of `python3`, `python`, `py -3` and taking the first that reports Python 3.7+, so the Microsoft Store `python3` stub on this Windows machine is skipped; no PATH shim is needed.
 - Rendering paints from input handlers as well as `requestAnimationFrame`, because rAF does not fire in a hidden document. Do not "simplify" that away.
-- No secrets. The Wikidata fetchers send a User-Agent with a contact address; that is intended.
+- No secrets. The Wikidata fetchers send a User-Agent that names the project; that is intended.
 - **Do not read into context**: `index.html`, `human-x-time.html`, `artifact.html` (~2 MB each), `src/events.json` (~5 MB; use `python -c` or `jq`), `assets/*.txt`, `preview.jpg`.
 
 ## Skills for this repo
