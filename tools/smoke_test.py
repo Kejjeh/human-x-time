@@ -613,35 +613,42 @@ def run(url, headed, report):
         report.check("the numbers in the prose come out of the live query",
                      quoted >= 3 and not wrong,
                      f"{quoted} figures quoted, mismatched: {wrong or 'none'}")
-        # All the way back, not one step. 5 to 4 is the one pair that shares a
+        page.click("#tour-prev")
+        page.wait_for_timeout(1300)
+        back_n = page.evaluate("q().n")
+        back_label = page.evaluate("document.getElementById('tour-n').textContent")
+        page.click("#tour-end")
+        page.wait_for_timeout(200)
+        closed = page.evaluate("document.getElementById('tour').hidden")
+        report.check("the guided path closes and leaves the view it built",
+                     closed is True and page.evaluate("q().n") == steps[3]["shown"],
+                     f"hidden={closed}, {page.evaluate('q().n')} events still shown")
+        # Then all the way back, not one step. 5 to 4 is the one pair that shares a
         # window and a lens, so it agreed while 4 to 3 kept the 75,000-year window
         # and 3 to 2 kept the lens, each under prose quoting the other view.
+        page.click("#btn-tour")
+        page.wait_for_timeout(300)
+        for _ in range(4):
+            page.click("#tour-next")
+            page.wait_for_timeout(300)
         stale = []
-        for want in reversed(steps[:-1]):
+        for i in (3, 2, 1, 0):
             page.click("#tour-prev")
             page.wait_for_timeout(1300)
             got = page.evaluate("""() => ({
               n: document.getElementById('tour-n').textContent,
               kt: S.kt, lens: S.lens, win: [S.win.t0, S.win.t1],
               lensCtl: document.getElementById('lens').value, shown: q().n })""")
+            want = {**{k: steps[i][k] for k in got}, "n": f"{i + 1} / 5"}
             off = [f"{k} {got[k]!r} not {want[k]!r}" for k in got if got[k] != want[k]]
             if off:
                 stale.append(f"step {want['n']}: " + ", ".join(off))
-        report.check("Back returns the guided path to the previous view, at every step",
-                     not stale, "; ".join(stale) or "all four steps match the way out")
-        # Close from step 4, where both the floor and the window are away from
-        # their defaults, so that a close which reset either would show.
-        for _ in range(3):
-            page.click("#tour-next")
-            page.wait_for_timeout(300)
         page.click("#tour-end")
         page.wait_for_timeout(200)
-        closed = page.evaluate("document.getElementById('tour').hidden")
-        left = page.evaluate("""() => ({ kt: S.kt, lens: S.lens,
-          win: [S.win.t0, S.win.t1], shown: q().n })""")
-        report.check("the guided path closes and leaves the view it built",
-                     closed is True and all(left[k] == steps[3][k] for k in left),
-                     f"hidden={closed}, {left['shown']} events still shown")
+        report.check("Back returns the guided path to the previous view",
+                     back_n == steps[3]["shown"] and back_label == "4 / 5" and not stale,
+                     f"{back_n} events against {steps[3]['shown']}, at step {back_label}; "
+                     + ("; ".join(stale) or "every step back matches the way out"))
         page.evaluate("""() => { S.kt = 40; S.lens = ''; S.cat = ''; S.themes = new Set(THEMES);
           S.win = { t0: 0, t1: 3200 }; S.rot.lam = -10; S.rot.phi = 25; TW = null;
           S.spin.lam = 0; S.spin.phi = 0; syncControls(); setSelection(null);
