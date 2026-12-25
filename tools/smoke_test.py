@@ -613,18 +613,31 @@ def run(url, headed, report):
         report.check("the numbers in the prose come out of the live query",
                      quoted >= 3 and not wrong,
                      f"{quoted} figures quoted, mismatched: {wrong or 'none'}")
-        page.click("#tour-prev")
-        page.wait_for_timeout(1300)
-        back_n = page.evaluate("q().n")
-        back_label = page.evaluate("document.getElementById('tour-n').textContent")
-        report.check("Back returns the guided path to the previous view",
-                     back_n == steps[3]["shown"] and back_label == "4 / 5",
-                     f"{back_n} events against {steps[3]['shown']}, at step {back_label}")
+        # All the way back, not one step. 5 to 4 is the one pair that shares a
+        # window and a lens, so it agreed while 4 to 3 kept the 75,000-year window
+        # and 3 to 2 kept the lens, each under prose quoting the other view.
+        stale = []
+        for want in reversed(steps[:-1]):
+            page.click("#tour-prev")
+            page.wait_for_timeout(300)
+            got = page.evaluate("""() => ({
+              n: document.getElementById('tour-n').textContent,
+              kt: S.kt, lens: S.lens, win: [S.win.t0, S.win.t1],
+              lensCtl: document.getElementById('lens').value, shown: q().n })""")
+            off = [f"{k} {got[k]!r} not {want[k]!r}" for k in got if got[k] != want[k]]
+            if off:
+                stale.append(f"step {want['n']}: " + ", ".join(off))
+        report.check("Back returns the guided path to the previous view, at every step",
+                     not stale, "; ".join(stale) or "all four steps match the way out")
+        # Close from step 2, whose view is not the default one, so that a close
+        # which reset the page would show.
+        page.click("#tour-next")
+        page.wait_for_timeout(300)
         page.click("#tour-end")
         page.wait_for_timeout(200)
         closed = page.evaluate("document.getElementById('tour').hidden")
         report.check("the guided path closes and leaves the view it built",
-                     closed is True and page.evaluate("q().n") == steps[3]["shown"],
+                     closed is True and page.evaluate("q().n") == steps[1]["shown"],
                      f"hidden={closed}, {page.evaluate('q().n')} events still shown")
         page.evaluate("""() => { S.kt = 40; S.lens = ''; S.cat = ''; S.themes = new Set(THEMES);
           S.win = { t0: 0, t1: 3200 }; S.rot.lam = -10; S.rot.phi = 25; TW = null;
