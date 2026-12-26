@@ -36,6 +36,20 @@ function countUnder(patch) {
   return queryEvents(A).n;
 }
 
+/* Put every axis of the query where a step needs it, including the ones that
+   step is not about. A step that set only the axis it moves was right on the way
+   forward and wrong on the way back, where it inherited the rest from the step
+   after it: Back to "at a floor of 1 there are 38,044" left the English lens on
+   over a globe showing 7,012. The page stays live under the tour, so a control
+   touched between two steps did the same. */
+function tourView(kt, t1, lens) {
+  S.kt = kt;
+  S.win.t0 = 0; S.win.t1 = t1;
+  S.lens = lens || ''; S.cat = ''; S.themes = new Set(THEMES);
+  syncControls();          // renderLens will not rebuild the list; see the header
+  changed();
+}
+
 /* Each step: a title, the prose, and the move it makes. `go` runs on arrival,
    forwards or back, so a step is a place rather than a transition. */
 const TOUR = [
@@ -44,51 +58,33 @@ const TOUR = [
       ${fmtYbpLabel(S.win.t1)} to ${fmtYbpLabel(S.win.t0)} right now. Up the
       right-hand edge, <b>how many Wikipedia language editions</b> carry an
       article about it. Everything on screen is those two dials and nothing else.`,
-    go: () => {
-      S.lens = ''; S.cat = ''; S.themes = new Set(THEMES);
-      setSelection(null);
-      S.win.t0 = 0; S.win.t1 = 3200;
-      setCoverage(40);
-      syncControls();
-    }
+    go: () => { setSelection(null); tourView(40, 3200); }
   },
   {
     text: () => `The floor was at 40 editions and <b>${TOURN.at40.toLocaleString()}</b>
       events cleared it. At a floor of 1 there are <b>${TOURN.at1.toLocaleString()}</b>.
       Most of the record is not famous; it was simply below the line.`,
-    go: () => setCoverage(1)
+    go: () => tourView(1, 3200)
   },
   {
     text: () => `Now only the events with <b>no English article</b>:
       <b>${TOURN.noEn.toLocaleString()}</b> of them, out of
       ${TOURN.at1.toLocaleString()}. Absence is a fact about the record, not
       about history — and it is not scattered evenly across the map.`,
-    go: () => {
-      setCoverage(1);
-      S.lens = 'not:en';
-      syncControls();          // renderLens will not rebuild the list; see the header
-      changed();
-    }
+    go: () => tourView(1, 3200, 'not:en')
   },
   {
     text: () => `Every edition again, and the window opened to all
       <b>75,000</b> years. Watch the histogram along the bottom: it is almost
       flat until the last few centuries and then goes vertical. That is the
       record thickening, not the past.`,
-    go: () => {
-      S.lens = ''; syncControls();
-      setCoverage(1);
-      setWindow(0, T_MAX);
-    }
+    go: () => tourView(1, T_MAX)
   },
   {
     text: () => `Same floor, same window, turned to <b>Central Asia</b>. The
       globe is not evenly covered and the axis is what shows it: the same query
       that fills western Europe leaves whole regions nearly bare.`,
-    go: () => {
-      setCoverage(1);
-      spinTo(-65, 40);
-    }
+    go: () => { tourView(1, T_MAX); spinTo(-65, 40); }
   }
 ];
 
