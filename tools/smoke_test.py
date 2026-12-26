@@ -229,20 +229,24 @@ def run(url, headed, report):
             wrong++;
             if (bad.length < 3) bad.push(`${e.n}, ${m[0]}, is under ${under.join(' and ') || 'nothing'}`);
           }
-          // First and last year of every band, as the panel would print them.
+          // First and last year of every band: the bare number, and as the panel
+          // would print it. The number is there so that fmtYear is not left to
+          // vouch for itself.
           const edges = CENTURIES.map(c => {
             const y0 = PRESENT - c.b, y1 = PRESENT - c.e - 1;
             const say = y => Math.abs(y - Math.round(y)) < 1e-6
-              ? fmtYear(Math.round(y)) : `year ${y}`;
+              ? `${Math.round(y)} (${fmtYear(Math.round(y))})` : `${y}`;
             return `${c.n}: ${say(y0)} to ${say(y1)}`;
           });
           return { bad, seen, wrong, edges };
         }""")
-        # Written out from the rule, not from the page: 200s BCE is 299 to 200 BCE.
+        # Written out from the rule, not from the page: 200s BCE is 299 to 200 BCE,
+        # which the corpus numbers -298 to -199, because its year 0 is 1 BCE.
         want_edges = (
-            [f"{h}00s BCE: {h}99 BCE to {h}00 BCE" for h in range(9, 0, -1)]
-            + ["1st c. BCE: 99 BCE to 1 BCE", "1st c.: 1 CE to 99 CE"]
-            + [f"{h}00s: {h}00 CE to {h}99 CE" for h in range(1, 21)])
+            [f"{h}00s BCE: {-(h * 100 + 98)} ({h}99 BCE) to {-(h * 100 - 1)} ({h}00 BCE)"
+             for h in range(9, 0, -1)]
+            + ["1st c. BCE: -98 (99 BCE) to 0 (1 BCE)", "1st c.: 1 (1 CE) to 99 (99 CE)"]
+            + [f"{h}00s: {h}00 ({h}00 CE) to {h}99 ({h}99 CE)" for h in range(1, 21)])
         off = [f"got {g}, want {w}" for g, w in zip(ribbon["edges"], want_edges) if g != w]
         if len(ribbon["edges"]) != len(want_edges):
             off.append(f"{len(ribbon['edges'])} bands, want {len(want_edges)}")
