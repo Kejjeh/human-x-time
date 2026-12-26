@@ -209,22 +209,52 @@ def run(url, headed, report):
         report.check("the coverage mask still fits 32 bits", counts["langs"] <= 32,
                      f"{counts['langs']} editions")
 
-        # Each century band is named after the century it covers. `y/100 + 1`
-        # named it after the next one, so the band over 1900-2000 read "2000s".
+        # Each century band is named after the century it covers. Asked of the
+        # events: the year the panel prints for an event has to belong to the band
+        # drawn under it. Edges alone once let the BCE arm define its own answer,
+        # and it was a century out - the Battle of Cannae, printed as 216 BCE, sat
+        # under a band reading "300s BCE". And asked of the edges, because an edge
+        # with no event beside it can slip a year without moving any event.
         ribbon = page.evaluate("""() => {
-          const bad = [];
-          for (const c of CENTURIES) {
-            const y0 = Math.round(PRESENT - c.b), y1 = Math.round(PRESENT - c.e);
-            if (c.n === '1st c.') { if (y0 !== 0 || y1 !== 100) bad.push(c.n); continue; }
-            const m = /^(\\d+)00s( BCE)?$/.exec(c.n);
-            if (!m) { bad.push(c.n); continue; }
-            const want = m[2] ? -(+m[1]) * 100 : (+m[1]) * 100;
-            if (y0 !== want) bad.push(`${c.n} covers ${y0}..${y1}`);
+          const first = -CENTURIES[0].b + PRESENT;
+          const bad = []; let seen = 0, wrong = 0;
+          for (const e of EV) {
+            if (e.y < first) continue;
+            seen++;
+            const m = /^(\\d+) (BCE|CE)$/.exec(fmtYear(e.y));
+            const h = Math.floor(+m[1] / 100);
+            const want = (h ? `${h}00s` : '1st c.') + (m[2] === 'BCE' ? ' BCE' : '');
+            const under = CENTURIES.filter(c => e.t <= c.b && e.t > c.e).map(c => c.n);
+            if (under.length === 1 && under[0] === want) continue;
+            wrong++;
+            if (bad.length < 3) bad.push(`${e.n}, ${m[0]}, is under ${under.join(' and ') || 'nothing'}`);
           }
-          return bad;
+          // First and last year of every band: the bare number, and as the panel
+          // would print it. The number is there so that fmtYear is not left to
+          // vouch for itself.
+          const edges = CENTURIES.map(c => {
+            const y0 = PRESENT - c.b, y1 = PRESENT - c.e - 1;
+            const say = y => Math.abs(y - Math.round(y)) < 1e-6
+              ? `${Math.round(y)} (${fmtYear(Math.round(y))})` : `${y}`;
+            return `${c.n}: ${say(y0)} to ${say(y1)}`;
+          });
+          return { bad, seen, wrong, edges };
         }""")
+        # Written out from the rule, not from the page: 200s BCE is 299 to 200 BCE,
+        # which the corpus numbers -298 to -199, because its year 0 is 1 BCE.
+        want_edges = (
+            [f"{h}00s BCE: {-(h * 100 + 98)} ({h}99 BCE) to {-(h * 100 - 1)} ({h}00 BCE)"
+             for h in range(9, 0, -1)]
+            + ["1st c. BCE: -98 (99 BCE) to 0 (1 BCE)", "1st c.: 1 (1 CE) to 99 (99 CE)"]
+            + [f"{h}00s: {h}00 ({h}00 CE) to {h}99 ({h}99 CE)" for h in range(1, 21)])
+        off = [f"got {g}, want {w}" for g, w in zip(ribbon["edges"], want_edges) if g != w]
+        if len(ribbon["edges"]) != len(want_edges):
+            off.append(f"{len(ribbon['edges'])} bands, want {len(want_edges)}")
         report.check("the century ribbon names the century it covers",
-                     not ribbon, "; ".join(ribbon[:3]) or f"{'all bands agree'}")
+                     ribbon["seen"] > 5000 and not ribbon["wrong"] and not off,
+                     f"{ribbon['wrong']} of {ribbon['seen']} events under the wrong name, "
+                     f"{len(off)} band edges off"
+                     + "".join(f"; {b}" for b in ribbon["bad"] + off[:3]))
 
         # The coverage axis is the whole second dimension: dropping the floor
         # must actually reveal the long tail rather than doing nothing.
